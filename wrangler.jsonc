@@ -1,0 +1,8 @@
+{
+  // Static files only: there is no server code, and songs never leave the visitor's browser.
+  // Hosting your own copy? Change "name" and "routes" to yours.
+  "name": "chordchartmaker",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist/web" },
+  "routes": [{ "pattern": "chordchartmaker.jonusparrish.com", "custom_domain": true }]
+}
