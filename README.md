@@ -2,7 +2,9 @@
 
 Turn a song and its lyrics into a guitar chord chart, with the chords written over the words.
 
-**Use it:** [chordchartmaker.jonusparrish.com](https://chordchartmaker.jonusparrish.com)
+**[Download the app](https://github.com/JonusTheDev/ChordChartMaker/releases/latest/download/Chord-Chart-Maker.html)** (one 39 MB file). Save it, then open it in Chrome or Edge. Nothing to install, and it works offline.
+
+A website version is coming soon at chordchartmaker.jonusparrish.com.
 
 Everything runs in your browser. The song is never uploaded, and there is no account and no server.
 
