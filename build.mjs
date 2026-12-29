@@ -20,7 +20,7 @@ const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').trim().repla
 
 const html = text('src/index.html'), app = await bundle('app.js'), worker = await bundle('worker.js');
 const vocab = text('models/vocab.json').replaceAll('<', '\\u003c');
-const licenses = ['BTC', 'Spleeter', 'ONNX-Runtime', 'ChordWave'].map(n => `<b>${n}</b><br><br>${esc(text(`licenses/${n}.txt`))}`).join('<br><br>');
+const licenses = ['BTC', 'Spleeter', 'ONNX-Runtime', 'ChordWave', 'sherpa-onnx'].map(n => `<b>${n}</b><br><br>${esc(text(`licenses/${n}.txt`))}`).join('<br><br>');
 const blobs = {
   wasm: gzipSync(read('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm'), { level: 9 }),
   btc: read('models/btc.onnx.gz'), voc: read('models/voc.onnx.gz'), asr: read('models/asr.onnx.gz'),
@@ -33,16 +33,16 @@ writeFileSync(out + 'Chord Chart Maker.html', fill(html, {
 }));
 
 // Website: small page, models as separate files with content-hashed names so browsers can keep them.
-const put = (name, ext, data) => { const f = `m/${name}.${createHash('sha256').update(data).digest('hex').slice(0, 10)}.${ext}`; writeFileSync(web + f, data); return '/' + f; };
+const put = (name, ext, data) => { const f = `m/${name}.${createHash('sha256').update(data).digest('hex').slice(0, 10)}.${ext}`; writeFileSync(web + f, data); return f; };
 const files = Object.fromEntries(Object.entries(blobs).map(([n, d]) => ['b-' + n, { url: put(n, 'bin', d), bytes: d.length }]));
 const swap = (h, a, b) => { if (!h.includes(a)) throw new Error('missing ' + a); return h.replace(a, () => b); };
 let page = html;
 page = swap(page, '<html lang="en">', '<html lang="en" data-web="1">');
-page = swap(page, '<link rel="icon" href="data:,">', '<link rel="icon" href="/icon.svg" type="image/svg+xml">');
+page = swap(page, '<link rel="icon" href="data:,">', '<link rel="icon" href="icon.svg" type="image/svg+xml">');
 page = swap(page, 'Everything runs inside this file. No song or lyric leaves the computer, and it works offline.', 'Everything runs in your browser. Your song and lyrics are never uploaded.');
 page = swap(page, '<script type="text/plain" id="b-worker">/*WORKER*/</script>', `<script type="application/json" id="b-files" data-worker="${put('worker', 'js', worker)}">${JSON.stringify(files)}</script>`);
 page = swap(page, '<script>/*APP*/</script>', `<script src="${put('app', 'js', app)}"></script>`);
 writeFileSync(web + 'index.html', fill(page, { LICENSES: licenses, VOCAB: vocab, BLOBS: '' }));
 cpSync(new URL('static/', import.meta.url).pathname, web, { recursive: true });
 
-for (const f of [out + 'Chord Chart Maker.html', ...Object.values(files).map(f => web + f.url.slice(1))]) console.log((statSync(f).size / 1e6).toFixed(1).padStart(6), 'MB', f.slice(out.length));
+for (const f of [out + 'Chord Chart Maker.html', ...Object.values(files).map(f => web + f.url)]) console.log((statSync(f).size / 1e6).toFixed(1).padStart(6), 'MB', f.slice(out.length));

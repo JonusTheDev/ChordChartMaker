@@ -7,6 +7,7 @@ let uid = 1; export const nid = () => uid++; export const bumpId = n => { uid = 
 export function barLines(beats, meter, phase) { const o = []; for (let i = phase % meter; i < beats.length; i += meter) o.push(i); return o; }
 
 export function buildChart({ items, times, chords, beats, meter, phase, dur, old }) {
+  if (!items.some(i => i.type === 'line')) items = []; // only [tags], or nothing: a bar-by-bar chart
   // merge repeats, drop "no chord" stretches from the list of changes
   const ch = []; for (const c of chords) { if (c.r < 0) continue; const l = ch[ch.length - 1]; if (l && same(l, c) && c.t - l.end < 0.01) l.end = c.end; else ch.push({ ...c }); }
   const at = t => { let r = null; for (const c of ch) if (c.t <= t + 0.05) r = c; else break; return r; };
@@ -20,7 +21,7 @@ export function buildChart({ items, times, chords, beats, meter, phase, dur, old
   const gaps = []; const gap = (a, b, key, min) => { const p = per(a), bs = bars.filter(x => x.t >= a - 0.5 * p && x.e <= b + 0.6 * p); if (bs.length >= min) gaps.push({ key, bs, a: bs[0].t, b: bs[bs.length - 1].e }); };
   if (live.length) { gap(0, live[0].tm[0].t, 'start', 1); for (let i = 1; i < live.length; i++) { const p = live[i - 1].tm; gap(p[p.length - 1].end, live[i].tm[0].t, live[i].li, 2); } const z = live[live.length - 1].tm; gap(z[z.length - 1].end + 0.3, dur, 'end', 2); }
   else gap(0, dur, 'all', 1);
-  const barRow = g => { const o = []; let any = false; for (const b of g.bs) { const cs = []; const a = at(b.t + 0.05); if (a && a.end > b.t + 0.1) { cs.push(mk(a, { t: b.t })); } for (const c of ch) if (c.t > b.t + 0.1 && c.t < b.e - 0.1) cs.push(mk(c)); if (cs.length) any = true; o.push({ t: b.t, chords: cs }); } while (o.length && !o[o.length - 1].chords.length) o.pop(); while (o.length && !o[0].chords.length) o.shift(); return any ? o : null; };
+  const barRow = g => { const o = []; let any = false; for (const b of g.bs) { const cs = []; const a = at(b.t + 0.05); if (a && a.end > b.t + 0.1) { cs.push(mk(a, { t: b.t })); } for (const c of ch) if (c.t > b.t + 0.1 && c.t < b.e - 0.1) cs.push(mk(c)); const m = myBar(b.t); if (cs.length || m) any = true; o.push(m || { t: b.t, chords: cs }); } const blank = b => !b.chords.length && !b.edited; while (o.length && blank(o[o.length - 1])) o.pop(); while (o.length && blank(o[0])) o.shift(); return any ? o : null; };
   // place each change over a word. slot 2k = on word k, 2k+1 = in the space after word k
   for (const c of ch) {
     if (gaps.some(g => c.t >= g.a - 0.1 && c.t < g.b - 0.1) || !flat.length) continue;
@@ -35,6 +36,7 @@ export function buildChart({ items, times, chords, beats, meter, phase, dur, old
   const out = [], gmap = new Map(gaps.map(g => [g.key, g])); let hold = [], first = true, fresh = true; let n = 0;
   const inst = g => { const b = barRow(g); if (b) out.push({ type: 'bars', id: nid(), bars: b }); return !!b; };
   const flush = (g, dflt) => { if (g) { const k = hold.findIndex(h => INST.test(h.name)); if (k >= 0) { out.push(...hold.slice(0, k + 1)); inst(g); out.push(...hold.slice(k + 1)); } else { const i = out.length; if (inst(g)) out.splice(i, 0, { type: 'section', id: nid(), name: dflt, auto: true }); out.push(...hold); } } else out.push(...hold); if (hold.length || g) fresh = true; hold = []; };
+  const mine = (old || []).filter(b => b.type === 'bars').flatMap(b => b.bars).filter(b => b.edited), myBar = t => mine.find(b => Math.abs(b.t - t) < 0.1);
   const keep = new Map((old || []).filter(b => b.type === 'line' && b.edited).map(b => [b.li, b]));
   for (const it of items) {
     if (it.type === 'section') { hold.push({ type: 'section', id: nid(), name: it.name }); continue; } if (it.type === 'blank') { if (!hold.length) hold.push({ type: 'gap', id: nid(), name: '' }); continue; }

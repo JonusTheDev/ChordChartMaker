@@ -177,7 +177,7 @@ export function decodeChords(probs, T, beats, dur, { mode = 'rich', meter = 4, p
     const pen = st.map(({ r, q }) => { if (r < 0) return 0; const f = q[0] === 'm' && q !== 'maj7' ? 'm' : q === 'dim' ? 'd' : 'M'; if (f === 'M' ? maj.has(r) : f === 'm' ? min.has(r) : r === (M + 11) % 12) return 0; return (f === 'M' && min.has(r)) || (f === 'm' && maj.has(r)) ? 1.1 * kw : 0.6 * kw; });
     for (let i = 0; i < n; i++) for (let s = 0; s < S; s++) E[i * S + s] -= pen[s];
   }
-  const half = meter === 4 ? 2 : meter === 6 ? 3 : -1; let D = E.slice(0, S), bk = new Int16Array(n * S);
+  const half = meter === 4 ? 2 : meter === 2 ? 1 : -1; let D = E.slice(0, S), bk = new Int16Array(n * S);
   for (let i = 1; i < n; i++) {
     const b = (((i - phase) % meter) + meter) % meter, cost = b === 0 ? 1.2 : b === half ? 2.4 : 4.5; let m = 0; for (let s = 1; s < S; s++) if (D[s] > D[m]) m = s;
     const N = new Float64Array(S); for (let s = 0; s < S; s++) { const sw = D[m] - cost; if (D[s] >= sw) { N[s] = D[s]; bk[i * S + s] = s; } else { N[s] = sw; bk[i * S + s] = m; } N[s] += E[i * S + s]; } D = N;
@@ -252,7 +252,7 @@ export function parseLyrics(text) {
   const out = []; let paren = 0;
   for (const raw of text.replace(/\r/g, '').split('\n')) {
     let l = raw.trim(); if (!l) { out.push({ type: 'blank' }); continue; }
-    const h = /^\[([^\]]*)\]?$/.exec(l) || /^((?:verse|chorus|pre-?chorus|post-?chorus|bridge|intro|outro|hook|refrain|interlude|break|instrumental|solo|tag)(?:\s*\d+)?)\s*:?$/i.exec(l);
+    const h = /^\[([^\]]*)\]?$/.exec(l) || /^((?:verse|chorus|pre-?chorus|post-?chorus|bridge|intro|outro)(?:\s*\d+)?)\s*:?$/i.exec(l) || /^((?:hook|refrain|interlude|break|instrumental|solo|tag)(?:\s*\d+)?)\s*:$/i.exec(l);
     if (h) { let n = h[1].split(/[:|–—,]| - /)[0].trim(); if (n) { if (n === n.toLowerCase() || n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|[\s-])\w/g, c => c.toUpperCase()); out.push({ type: 'section', name: n.slice(0, 40) }); } paren = 0; continue; }
     l = l.replace(/\[[^\]]*\]/g, ' ').replace(/\*+/g, '').trim(); if (!l) continue;
     const words = []; for (const w of l.split(/\s+/)) { const op = (w.match(/\(/g) || []).length, cl = (w.match(/\)/g) || []).length; paren += op; words.push({ s: w, p: paren > 0 }); paren = Math.max(0, paren - cl); }
@@ -283,7 +283,7 @@ export function align(lp, T, V, lines, seg, anchors = [], opt = {}) {
   const N = kind.length, inc = Array.from({ length: N }, () => null); for (const [a, b, c] of spans) if (a !== b) (inc[b] = inc[b] || []).push([a, c]);
   const incS = []; inc.forEach((x, i) => { if (x) incS.push(i); });
   const lo = new Int32Array(T), hi = new Int32Array(T).fill(N - 1);
-  for (const { line, t } of anchors) { if (line < 0 || line >= lines.length) continue; const a = Math.max(0, Math.round((t - tol) / FR)), b = Math.round((t + tol) / FR), g = gapBefore[line]; for (let f = 0; f < Math.min(T, a); f++) hi[f] = Math.min(hi[f], g); if (kind.length > g + 1) for (let f = b; f < T; f++) lo[f] = Math.max(lo[f], g + 1); }
+  for (const { line, t } of anchors) { if (line < 0 || line >= lines.length || (gapBefore[line + 1] ?? lastGap) === gapBefore[line]) continue; /* nothing singable to pin */ const a = Math.max(0, Math.round((t - tol) / FR)), b = Math.round((t + tol) / FR), g = gapBefore[line]; for (let f = 0; f < Math.min(T, a); f++) hi[f] = Math.min(hi[f], g); if (kind.length > g + 1) for (let f = b; f < T; f++) lo[f] = Math.max(lo[f], g + 1); }
   let D = new Float64Array(N).fill(-1e9), nD = new Float64Array(N); const B = new Uint8Array(T * N), can = new Uint8Array(N); for (let j = 2; j < N; j++) can[j] = kind[j] === 1 && kind[j - 2] === 1 && tok[j] !== tok[j - 2] ? 1 : 0;
   // direct token-to-token across a word boundary passes the gap state, which may be skipped when tokens differ
   for (let t = 0; t < T; t++) {
